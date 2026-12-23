@@ -4,9 +4,10 @@ Run from the release directory::
 
     python code/plot_figures.py
 
-Figures are written to ``figures/``. Figure 1 uses the VESTA renders in
-``figures/vesta``. Figures 3 and S2 recompute the ideal-supercell mixing
+Figures are written to ``figures/``. Figures 1 and S3 use the VESTA renders
+in ``figures/vesta``. Figures 3 and S2 recompute the ideal-supercell mixing
 entropy. Figure 4 recomputes like-pair shells from the EquFlash structures.
+Figure S4 reads the six-coordinate cation–oxygen bond-spread table.
 """
 
 from __future__ import annotations
@@ -186,7 +187,82 @@ def fig1_main() -> None:
     print(f"Wrote {png}")
 
 
+# Remaining eight prototypes, same Figure 1 style.
+figs3_PANELS = (
+    {
+        "letter": "(a)",
+        "title": "cubic perovskite",
+        "file": "mp-5229_Perovskite-Cubic.png",
+    },
+    {
+        "letter": "(b)",
+        "title": "RP perovskite",
+        "file": "mp-19735_Perovskite-RP-Layered.png",
+    },
+    {
+        "letter": "(c)",
+        "title": r"KCoO$_2$",
+        "file": "mp-867515_KCoO2.png",
+    },
+    {
+        "letter": "(d)",
+        "title": r"NaCoO$_2$",
+        "file": "mp-867515_NaCoO2.png",
+    },
+    {
+        "letter": "(e)",
+        "title": "binary spinel",
+        "file": "mp-18748_Spinel-Binary.png",
+    },
+    {
+        "letter": "(f)",
+        "title": "tungsten bronze",
+        "file": "mp-2032699_Tungsten-Bronze.png",
+    },
+    {
+        "letter": "(g)",
+        "title": r"Gd$_2$SiO$_5$",
+        "file": "mp-542831_Gd2SiO5.png",
+    },
+    {
+        "letter": "(h)",
+        "title": r"LaTaO$_4$",
+        "file": "mp-1202027_LaTaO4.png",
+    },
+)
 
+
+def figs3_main() -> None:
+    fig1_configure_style()
+    fig, axes = plt.subplots(2, 4, figsize=(14.87, 7.55))
+    for ax, spec in zip(axes.ravel(), figs3_PANELS, strict=True):
+        ax.imshow(
+            fig1_on_square(fig1_structure_rgb(fig1_VESTA / spec["file"])),
+            interpolation="lanczos",
+        )
+        ax.set_axis_off()
+        ax.set_title(spec["title"], color="0.12", pad=6)
+        ax.text(
+            0.02,
+            0.98,
+            spec["letter"],
+            transform=ax.transAxes,
+            ha="left",
+            va="top",
+            fontsize=19.5,
+            fontweight="bold",
+            color="0.1",
+        )
+
+    fig.subplots_adjust(left=0.012, right=0.988, top=0.945, bottom=0.02, wspace=0.02, hspace=0.16)
+
+    pdf = OUT_DIR / "figure_s3.pdf"
+    png = OUT_DIR / "figure_s3.png"
+    fig.savefig(pdf, facecolor="white")
+    fig.savefig(png, facecolor="white")
+    plt.close(fig)
+    print(f"Wrote {pdf}")
+    print(f"Wrote {png}")
 
 
 
@@ -2228,8 +2304,70 @@ def figure_s2(records: list[dict[str, object]]) -> None:
     )
 
 
+def figure_s4() -> None:
+    table_path = DESCRIPTORS / "cation_oxygen_bond_by_element.csv"
+    if not table_path.is_file():
+        raise SystemExit(
+            f"Missing {table_path}. Run python code/cation_oxygen_bond_spread.py first."
+        )
+    with table_path.open(newline="", encoding="utf-8") as handle:
+        rows = list(csv.DictReader(handle))
+    if not rows:
+        raise SystemExit(f"{table_path} is empty")
+
+    cations = [row["cation"] for row in rows]
+    stds = [float(row["std_bond_length_A"]) for row in rows]
+    labels = [f"{value:.3f}" for value in stds]
+
+    mpl.rcParams.update(
+        {
+            "figure.dpi": 140,
+            "savefig.dpi": 600,
+            "font.family": "sans-serif",
+            "font.sans-serif": ["Arial", "Helvetica", "DejaVu Sans"],
+            "font.size": 12,
+            "axes.labelsize": 13,
+            "pdf.fonttype": 42,
+            "ps.fonttype": 42,
+            "axes.unicode_minus": False,
+        }
+    )
+
+    fig, ax = plt.subplots(figsize=(7.2, 6.8))
+    positions = list(range(len(cations)))
+    ax.barh(positions, stds, color="#2F5D8C", height=0.72)
+    ax.set_yticks(positions, cations)
+    ax.invert_yaxis()
+    ax.set_xlabel("Standard deviation of 6-coordinate cation–oxygen bond lengths (Å)")
+    ax.set_xlim(0, 0.185)
+    for index, (value, label) in enumerate(zip(stds, labels, strict=True)):
+        ax.text(value + 0.002, index, label, va="center", ha="left", color="0.15", fontsize=10)
+    ax.spines["top"].set_visible(False)
+    ax.spines["right"].set_visible(False)
+    ax.xaxis.grid(True, color="0.88", linewidth=0.7)
+    ax.set_axisbelow(True)
+    fig.tight_layout()
+
+    pdf = OUT_DIR / "figure_s4.pdf"
+    png = OUT_DIR / "figure_s4.png"
+    fig.savefig(pdf, facecolor="white")
+    fig.savefig(png, facecolor="white")
+    plt.close(fig)
+
+    csv_path = OUT_DIR / "figure_s4.csv"
+    with csv_path.open("w", newline="", encoding="utf-8") as handle:
+        writer = csv.DictWriter(handle, fieldnames=list(rows[0].keys()))
+        writer.writeheader()
+        writer.writerows(rows)
+
+    print(f"Wrote {pdf}")
+    print(f"Wrote {png}")
+    print(f"Wrote {csv_path}")
+
+
 def main() -> None:
     fig1_main()
+    figs3_main()
     fig2_main()
     records = descriptor_records()
     write_descriptor_table(records)
@@ -2237,6 +2375,7 @@ def main() -> None:
     figure_s2(records)
     fig4_main()
     figs1_main()
+    figure_s4()
 
 
 if __name__ == "__main__":
